@@ -112,12 +112,12 @@ extension HIDOutputProfile {
 protocol HIDOutputSession: Sendable {
     func buildReport(_ state: ControllerState) async -> Data
     func buildSecondaryReports(_ state: ControllerState) async -> [Data]
-    func handleSetReport(device: HIDVirtualDevice, type: HIDReportType, id: HIDReportID?, data: Data) async
+    func handleSetReport(sendInput: VirtualHIDDevice.SendInput, type: HIDReportType, id: HIDReportID?, data: Data) async
 
     // Answer a host Get Report. Feature reads are how Sony pads publish IMU
     // calibration, and a driver that asks and gets nothing may quietly decline
     // to enable sensors — so returning nil (the default) is not always inert.
-    func handleGetReport(type: HIDReportType, id: HIDReportID?, maxSize: Int) async -> Data?
+    func handleGetReport(type: HIDReportType, id: HIDReportID?, maxSize: Int) -> Data?
 
     // Decode a host Set Report into a normalized RumbleCommand if this
     // session's protocol carries rumble in that report. The coordinator
@@ -151,10 +151,10 @@ protocol HIDOutputSession: Sendable {
 }
 
 extension HIDOutputSession {
-    func handleGetReport(type: HIDReportType, id: HIDReportID?, maxSize: Int) async -> Data? { nil }
+    func handleGetReport(type: HIDReportType, id: HIDReportID?, maxSize: Int) -> Data? { nil }
 
     func buildSecondaryReports(_ state: ControllerState) async -> [Data] { [] }
-    func handleSetReport(device: HIDVirtualDevice, type: HIDReportType, id: HIDReportID?, data: Data) async {}
+    func handleSetReport(sendInput: VirtualHIDDevice.SendInput, type: HIDReportType, id: HIDReportID?, data: Data) async {}
     func parseRumble(type: HIDReportType, id: HIDReportID?, data: Data) -> RumbleCommand? { nil }
     var refreshInterval: Duration? { nil }
     func transformRawReport(reportID: UInt8?, data: Data) -> Data? { nil }
@@ -203,7 +203,7 @@ struct NS2PassthroughOutput: HIDOutputProfile, HIDOutputSession {
         return Data([id]) + payload
     }
 
-    func handleSetReport(device: HIDVirtualDevice, type: HIDReportType, id: HIDReportID?, data: Data) async {
+    func handleSetReport(sendInput: VirtualHIDDevice.SendInput, type: HIDReportType, id: HIDReportID?, data: Data) async {
         let idStr: String
         if let id { idStr = String(format: "0x%02X", id.rawValue) } else { idStr = "—" }
         let hex = data.prefix(64).map { String(format: "%02X", $0) }.joined(separator: " ")

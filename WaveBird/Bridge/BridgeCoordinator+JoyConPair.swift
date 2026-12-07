@@ -1,5 +1,6 @@
 import CoreHID
 import Foundation
+import IOKit.hidsystem
 
 extension BridgeCoordinator {
     // Called from .ready for Joy-Con devices. If a partner of the opposite
@@ -83,7 +84,6 @@ extension BridgeCoordinator {
             devices[id]?.mappingProfileID = profile.id
             seedMappingSpec(for: id, profile: profile)
             if let r = devices[id], let (vhid, session) = makeVirtualHID(for: r, modeID: profile.baseModeID) {
-                await vhid.activate()
                 devices[id]?.virtualHID = vhid
                 devices[id]?.session = session
                 devices[id]?.activeOutputModeID = profile.baseModeID
@@ -117,6 +117,7 @@ extension BridgeCoordinator {
         stateContinuations[id]?.finish(); stateContinuations[id] = nil
         rumbleRefreshBoxes[id]?.cancel(); rumbleRefreshBoxes[id] = nil
         mappingSpecBoxes[id] = nil
+        devices[id]?.virtualHID?.close()
         devices[id]?.virtualHID = nil
         devices[id]?.session = nil
     }
@@ -236,6 +237,9 @@ extension BridgeCoordinator {
         // RumbleSettings — the merged detail-card binding writes once and
         // both motors feel the change.
         let sharedSettings = pairRumbleSettings()
+        pair.virtualHID?.close()
+        rumbleRefreshBoxes[pair.leftID]?.cancel()
+        rumbleRefreshBoxes[pair.rightID]?.cancel()
         let onSetReport = makePairSetReportHandler(
             pair: pair,
             leftProfile: left.profile,
@@ -253,10 +257,10 @@ extension BridgeCoordinator {
             manufacturer: outProfile.manufacturer,
             versionNumber: outProfile.versionNumber,
             serialNumber: VirtualHIDDevice.hidSerialNumber(deviceSerial: serial, modeID: modeID),
-            transport: .usb,
+            transport: kIOHIDTransportUSBValue,
             onSetReport: onSetReport,
             onGetReport: { type, id, maxSize in
-                await session.handleGetReport(type: type, id: id, maxSize: maxSize)
+                session.handleGetReport(type: type, id: id, maxSize: maxSize)
             }
         ) else {
             // Drop the half-formed pair immediately — a non-nil joyConPair
@@ -273,7 +277,6 @@ extension BridgeCoordinator {
         hidAccessIssue = nil
         vhidFailureCooldowns[pair.leftID] = nil
         vhidFailureCooldowns[pair.rightID] = nil
-        await vhid.activate()
         pair.virtualHID = vhid
         pair.session = session
         pair.activeOutputModeID = modeID
@@ -322,6 +325,7 @@ extension BridgeCoordinator {
         stateContinuations[pair.rightID]?.finish(); stateContinuations[pair.rightID] = nil
         rumbleRefreshBoxes[pair.leftID]?.cancel(); rumbleRefreshBoxes[pair.leftID] = nil
         rumbleRefreshBoxes[pair.rightID]?.cancel(); rumbleRefreshBoxes[pair.rightID] = nil
+        pair.virtualHID?.close()
         pair.virtualHID = nil
         pair.session = nil
         pairMappingSpecBox.update(.identity)
@@ -366,10 +370,11 @@ extension BridgeCoordinator {
         let leftID = pair.leftID
         let rightID = pair.rightID
 
-        return { [weak self] device, type, id, data in
+        return { [weak self] sendInput, type, id, data in
             let idStr = id.map { String(format: "0x%02X", $0.rawValue) } ?? "-"
             let hex = data.prefix(16).map { String(format: "%02X", $0) }.joined(separator: " ")
             stderrLog("[hid] setReport type=\(type) id=\(idStr) len=\(data.count) [\(hex)] (joycon pair)")
+            await session.handleSetReport(sendInput: sendInput, type: type, id: id, data: data)
 
             if let cmd = session.parseRumble(type: type, id: id, data: data) {
                 leftBox.cancel()
@@ -421,8 +426,6 @@ extension BridgeCoordinator {
                     })
                 }
             }
-
-            await session.handleSetReport(device: device, type: type, id: id, data: data)
         }
     }
 }

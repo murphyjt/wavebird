@@ -224,7 +224,7 @@ struct DualSenseOutput: HIDOutputProfile, HIDOutputSession {
     //         = 16384 / 16384 = 1                  (likewise)
     // Zero bias, symmetric ranges. SDL rejects |bias| > 1024 or a sensitivity
     // more than 50% off those divisors, so staying exact keeps it accepted.
-    func handleGetReport(type: HIDReportType, id: HIDReportID?, maxSize: Int) async -> Data? {
+    func handleGetReport(type: HIDReportType, id: HIDReportID?, maxSize: Int) -> Data? {
         guard type == .feature, id?.rawValue == 0x05 else { return nil }
         var out = [UInt8](repeating: 0, count: 41)
         out[0] = 0x05

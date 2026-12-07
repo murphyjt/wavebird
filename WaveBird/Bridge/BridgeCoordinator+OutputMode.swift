@@ -1,5 +1,6 @@
 import CoreHID
 import Foundation
+import IOKit.hidsystem
 
 extension BridgeCoordinator {
     // Called by ProfilePickerSheet when the user confirms their choice.
@@ -30,7 +31,6 @@ extension BridgeCoordinator {
         seedMappingSpec(for: id, profile: profile)
         guard let r = devices[id] else { return }
         if let (vhid, session) = makeVirtualHID(for: r, modeID: profile.baseModeID) {
-            await vhid.activate()
             devices[id]?.virtualHID = vhid
             devices[id]?.session = session
             devices[id]?.activeOutputModeID = profile.baseModeID
@@ -82,7 +82,7 @@ extension BridgeCoordinator {
         guard devices[id]?.outputModeID != profile.baseModeID else { return }
         devices[id]?.outputModeID = profile.baseModeID
         UserDefaults.standard.set(profile.baseModeID, forKey: BridgeCoordinator.outputModeDefaultsKey)
-        guard devices[id]?.virtualHID != nil else { return }
+        guard devices[id]?.activeOutputModeID != nil else { return }
         await republishVirtualHID(for: id, modeID: profile.baseModeID)
     }
 
@@ -155,10 +155,10 @@ extension BridgeCoordinator {
             manufacturer: out.manufacturer,
             versionNumber: out.versionNumber,
             serialNumber: VirtualHIDDevice.hidSerialNumber(deviceSerial: record.serial, modeID: modeID),
-            transport: hidTransport(for: record),
+            transport: modeID == "switchPro" ? kIOHIDTransportUSBValue : kIOHIDTransportVirtualValue,
             onSetReport: onSetReport,
             onGetReport: { type, id, maxSize in
-                await session.handleGetReport(type: type, id: id, maxSize: maxSize)
+                session.handleGetReport(type: type, id: id, maxSize: maxSize)
             }
         ) else { return nil }
         hidAccessIssue = nil
@@ -216,10 +216,11 @@ extension BridgeCoordinator {
         session: any HIDOutputSession,
         settings: RumbleSettings
     ) -> VirtualHIDDevice.SetReportHandler {
-        return { device, type, id, data in
+        return { sendInput, type, id, data in
             let idStr = id.map { String(format: "0x%02X", $0.rawValue) } ?? "-"
             let hex = data.prefix(16).map { String(format: "%02X", $0) }.joined(separator: " ")
             stderrLog("[hid] setReport type=\(type) id=\(idStr) len=\(data.count) [\(hex)]")
+            await session.handleSetReport(sendInput: sendInput, type: type, id: id, data: data)
 
             // Passthrough modes can hand us a pre-formed BLE vibration payload.
             // When non-nil, send it verbatim and skip parseRumble → encodeRumble:
@@ -230,7 +231,6 @@ extension BridgeCoordinator {
             if let payload = session.rawVibrationPayload(type: type, id: id, data: data) {
                 rumbleRefresh.cancel()
                 try? await transport?.sendVibration(payload, to: deviceID)
-                await session.handleSetReport(device: device, type: type, id: id, data: data)
                 return
             }
 
@@ -275,16 +275,7 @@ extension BridgeCoordinator {
                     })
                 }
             }
-
-            await session.handleSetReport(device: device, type: type, id: id, data: data)
         }
-    }
-
-    func hidTransport(for record: DeviceRecord) -> HIDDeviceTransport {
-        // Always use .usb — BLE-transport virtual devices with output reports trigger
-        // kIOReturnNoPower (IOServiceOpen:0xe00002e2). The transport hint is independent
-        // of the real controller's connection and has no effect on input delivery.
-        return .virtual
     }
 
     func republishVirtualHID(for id: DeviceID, modeID: String) async {
@@ -301,17 +292,21 @@ extension BridgeCoordinator {
         ) {
             try? await transport(for: id.transport)?.sendVibration(stopPayload, to: id)
         }
+        guard devices[id]?.connectionState == .ready, devices[id]?.outputModeID == modeID else { return }
+        dispatchTasks[id]?.cancel()
+        stateContinuations[id]?.finish()
+        record.virtualHID?.close()
         record.virtualHID = nil
         devices[id]?.virtualHID = nil
         devices[id]?.session = nil
         rumbleRefreshBoxes[id]?.cancel()
         rumbleRefreshBoxes[id] = nil
         try? await Task.sleep(for: .milliseconds(150))
+        guard devices[id]?.connectionState == .ready, devices[id]?.outputModeID == modeID else { return }
         guard let (vhid, session) = makeVirtualHID(for: record, modeID: modeID) else {
             await failVirtualHID(for: id)
             return
         }
-        await vhid.activate()
         devices[id]?.virtualHID = vhid
         devices[id]?.session = session
         devices[id]?.activeOutputModeID = modeID

@@ -7,10 +7,8 @@ import Foundation
 // machine (extracted via `ioreg -lw0 -c IOHIDDevice` → ReportDescriptor). The
 // real controller advertises five input reports (one simple-mode + four vendor
 // "full mode"/NFC) and four vendor output reports (subcommand + rumble). macOS's
-// driver normally drives the full-mode 0x30 protocol via subcommand handshake;
-// our virtual device ignores those outputs and only ever sends the simple-mode
-// report 0x3F, which is the standard HID fallback the same controller produces
-// before subcommands put it into 0x30 mode.
+// driver can switch the session from the simple-mode report 0x3F to full-mode
+// report 0x30 via the subcommand handshake.
 //
 // Report 0x3F layout (12 bytes including ID):
 //   0:      Report ID (0x3F)
@@ -38,7 +36,9 @@ struct SwitchProOutput: HIDOutputProfile {
 
     var descriptor: Data { Self.descriptorBytes }
 
-    // Verbatim from a real Switch Pro Controller (extracted via ioreg).
+    // Keep the simple-mode elements for generic HID clients, but advertise
+    // USB widths for the Nintendo handshake and full reports. Chromium uses
+    // the maximum output payload width (63 bytes) to select USB initialization.
     static let descriptorBytes: Data = Data([
         0x05, 0x01,              // Usage Page (Generic Desktop)
         0x09, 0x05,              // Usage (Game Pad)
@@ -47,12 +47,12 @@ struct SwitchProOutput: HIDOutputProfile {
         0x85, 0x21,              //   Report ID (33)
         0x09, 0x21,              //   Usage (0x21)
         0x75, 0x08,              //   Report Size (8)
-        0x95, 0x30,              //   Report Count (48)
+        0x95, 0x3F,              //   Report Count (63)
         0x81, 0x02,              //   Input (Data,Var,Abs)
         0x85, 0x30,              //   Report ID (48)
         0x09, 0x30,              //   Usage (0x30)
         0x75, 0x08,              //   Report Size (8)
-        0x95, 0x30,              //   Report Count (48)
+        0x95, 0x3F,              //   Report Count (63)
         0x81, 0x02,              //   Input (Data,Var,Abs)
         0x85, 0x31,              //   Report ID (49)
         0x09, 0x31,              //   Usage (0x31)
@@ -108,12 +108,12 @@ struct SwitchProOutput: HIDOutputProfile {
         0x85, 0x01,              //   Report ID (1)
         0x09, 0x01,              //   Usage (0x01)
         0x75, 0x08,              //   Report Size (8)
-        0x95, 0x30,              //   Report Count (48)
+        0x95, 0x3F,              //   Report Count (63)
         0x91, 0x02,              //   Output (Data,Var,Abs)
         0x85, 0x10,              //   Report ID (16)
         0x09, 0x10,              //   Usage (0x10)
         0x75, 0x08,              //   Report Size (8)
-        0x95, 0x30,              //   Report Count (48)
+        0x95, 0x3F,              //   Report Count (63)
         0x91, 0x02,              //   Output (Data,Var,Abs)
         0x85, 0x11,              //   Report ID (17)
         0x09, 0x11,              //   Usage (0x11)

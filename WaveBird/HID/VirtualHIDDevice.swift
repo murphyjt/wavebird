@@ -1,17 +1,44 @@
 import CoreHID
 import Foundation
+import IOKit.hidsystem
 
 final class VirtualHIDDevice: Sendable {
-    let device: HIDVirtualDevice
-    private let delegate: Delegate
+    private let handle: NativeDevice
+    private let outputTask: Task<Void, Never>
 
-    // Called for every Set Report request the host sends to the virtual device.
-    // `data` is the report payload (excluding the leading ID byte; the parsed
-    // ID is passed separately). The handler may dispatch a corresponding Input
-    // Report back via the `device` argument — that's how the Switch Pro presentation
-    // services the subcommand handshake.
-    typealias SetReportHandler = @Sendable (HIDVirtualDevice, HIDReportType, HIDReportID?, Data) async -> Void
-    typealias GetReportHandler = @Sendable (HIDReportType, HIDReportID?, Int) async -> Data?
+    typealias SendInput = @Sendable (Data) -> Void
+    // Numbered reports are passed through with their report ID in byte zero.
+    typealias SetReportHandler = @Sendable (SendInput, HIDReportType, HIDReportID?, Data) async -> Void
+    typealias GetReportHandler = @Sendable (HIDReportType, HIDReportID?, Int) -> Data?
+    private typealias HostReport = (HIDReportType, HIDReportID?, Data)
+
+    // IOKit owns the callback queue. Serialize report injection and cancel
+    // separately so no input write races native device destruction.
+    private final class NativeDevice: @unchecked Sendable {
+        private let lock = NSLock()
+        private let device: IOHIDUserDevice
+        private var cancelled = false
+
+        init(_ device: IOHIDUserDevice) { self.device = device }
+
+        func cancel() {
+            lock.withLock {
+                guard !cancelled else { return }
+                cancelled = true
+                IOHIDUserDeviceCancel(device)
+            }
+        }
+
+        func send(_ report: Data) -> IOReturn {
+            lock.withLock {
+                guard !cancelled else { return kIOReturnNotOpen }
+                return report.withUnsafeBytes { buffer in
+                    guard let bytes = buffer.bindMemory(to: UInt8.self).baseAddress else { return kIOReturnBadArgument }
+                    return IOHIDUserDeviceHandleReportWithTimeStamp(device, mach_absolute_time(), bytes, buffer.count)
+                }
+            }
+        }
+    }
 
     init?(
         descriptor: Data,
@@ -21,78 +48,92 @@ final class VirtualHIDDevice: Sendable {
         manufacturer: String? = "Nintendo",
         versionNumber: UInt16 = 0x0001,
         serialNumber: String? = nil,
-        transport: HIDDeviceTransport = .bluetoothLowEnergy,
+        transport: String,
         onSetReport: SetReportHandler? = nil,
         onGetReport: GetReportHandler? = nil
     ) {
-        let properties = HIDVirtualDevice.Properties(
-            descriptor: descriptor,
-            vendorID: UInt32(vendorID),
-            productID: UInt32(productID),
-            transport: transport,
-            product: productName,
-            manufacturer: manufacturer,
-            versionNumber: UInt64(versionNumber),
-            serialNumber: serialNumber,
-        )
-        guard let device = HIDVirtualDevice(properties: properties) else {
-            let hex = descriptor.map { String(format: "%02X", $0) }.joined(separator: " ")
-            FileHandle.standardError.write(Data(
-                "[hid] HIDVirtualDevice init failed — vid=0x\(String(format: "%04X", vendorID)) pid=0x\(String(format: "%04X", productID)) descriptor(\(descriptor.count)b)=[\(hex)]\n"
-                .utf8
-            ))
-            FileHandle.standardError.write(Data(
-                "[hid] check: log show --predicate 'subsystem==\"com.apple.CoreHID\"' --last 1m\n"
-                .utf8
-            ))
+        var properties: [String: Any] = [
+            kIOHIDReportDescriptorKey: descriptor,
+            kIOHIDVendorIDKey: Int(vendorID),
+            kIOHIDProductIDKey: Int(productID),
+            kIOHIDTransportKey: transport,
+            kIOHIDProductKey: productName,
+            kIOHIDVersionNumberKey: Int(versionNumber),
+        ]
+        properties[kIOHIDManufacturerKey] = manufacturer
+        properties[kIOHIDSerialNumberKey] = serialNumber
+        guard let device = IOHIDUserDeviceCreateWithProperties(kCFAllocatorDefault, properties as CFDictionary, IOHIDUserDeviceOptions.createOnActivate.rawValue) else {
+            stderrLog("[hid] IOHIDUserDevice creation failed for \(productName) (\(vendorID):\(productID))")
             return nil
         }
-        self.device = device
-        self.delegate = Delegate(onSetReport: onSetReport, onGetReport: onGetReport)
+        let handle = NativeDevice(device)
+        self.handle = handle
+        let (reports, input) = AsyncStream.makeStream(of: HostReport.self, bufferingPolicy: .bufferingOldest(128))
+        IOHIDUserDeviceSetDispatchQueue(device, DispatchQueue(label: "WaveBird.HID.callbacks"))
+        IOHIDUserDeviceRegisterSetReportBlock(device) { type, reportID, bytes, count in
+            guard let type = Self.reportType(type), count >= 0 else { return kIOReturnBadArgument }
+            let id = UInt8(exactly: reportID).flatMap(HIDReportID.init(rawValue:))
+            switch input.yield((type, id, Data(bytes: bytes, count: count))) {
+            case .enqueued: return kIOReturnSuccess
+            case .dropped: return kIOReturnNoResources
+            case .terminated: return kIOReturnNotOpen
+            @unknown default: return kIOReturnError
+            }
+        }
+        IOHIDUserDeviceRegisterGetReportBlock(device) { type, reportID, bytes, count in
+            guard let type = Self.reportType(type), count.pointee >= 0 else { return kIOReturnBadArgument }
+            let id = UInt8(exactly: reportID).flatMap(HIDReportID.init(rawValue:))
+            let answer = onGetReport?(type, id, count.pointee) ?? Data()
+            let length = min(answer.count, count.pointee)
+            if length > 0 {
+                _ = answer.copyBytes(to: UnsafeMutableBufferPointer(start: bytes, count: length))
+            }
+            count.pointee = length
+            return kIOReturnSuccess
+        }
+        // Keep the native device alive until IOKit has drained its callbacks.
+        // No callback retains this Swift wrapper or calls CoreHID's deinit.
+        IOHIDUserDeviceSetCancelHandler(device) { withExtendedLifetime(device) {} }
+        outputTask = Task.detached {
+            for await (type, id, data) in reports {
+                guard !Task.isCancelled else { break }
+                await onSetReport?({ reply in
+                    guard !Task.isCancelled else { return }
+                    let result = handle.send(reply)
+                    if result != kIOReturnSuccess {
+                        stderrLog("[hid] failed to send handshake reply: \(result)")
+                    }
+                }, type, id, data)
+            }
+        }
+        IOHIDUserDeviceActivate(device)
     }
 
-    func activate() async {
-        await device.activate(delegate: delegate)
+    deinit {
+        close()
+    }
+
+    // Stop the old device immediately on profile changes, even if an input
+    // dispatch task still holds a reference to the wrapper.
+    func close() {
+        outputTask.cancel()
+        handle.cancel()
     }
 
     func dispatch(_ report: Data) async throws {
-        try await device.dispatchInputReport(data: report, timestamp: .now)
+        guard !report.isEmpty else { return }
+        let result = handle.send(report)
+        guard result == kIOReturnSuccess else {
+            throw NSError(domain: NSMachErrorDomain, code: Int(result))
+        }
     }
 
-    private final class Delegate: HIDVirtualDeviceDelegate, Sendable {
-        let onSetReport: SetReportHandler?
-        let onGetReport: GetReportHandler?
-
-        init(onSetReport: SetReportHandler?, onGetReport: GetReportHandler?) {
-            self.onSetReport = onSetReport
-            self.onGetReport = onGetReport
-        }
-
-        func hidVirtualDevice(
-            _ device: HIDVirtualDevice,
-            receivedSetReportRequestOfType type: HIDReportType,
-            id: HIDReportID?,
-            data: Data
-        ) async throws {
-            await onSetReport?(device, type, id, data)
-        }
-
-        // Every Get Report currently answers empty. Logged because an
-        // unanswered feature read can silently gate driver behaviour — Sony
-        // pads publish IMU calibration this way (SDL reads
-        // k_EPS5FeatureReportIdCalibration before enabling sensors), so a
-        // driver asking here and getting nothing is a plausible reason for
-        // motion to stay dead.
-        func hidVirtualDevice(
-            _ device: HIDVirtualDevice,
-            receivedGetReportRequestOfType type: HIDReportType,
-            id: HIDReportID?,
-            maxSize: Int
-        ) async throws -> Data {
-            let answer = await onGetReport?(type, id, maxSize) ?? Data()
-            let idStr = id.map { String(format: "0x%02X", $0.rawValue) } ?? "-"
-            stderrLog("[hid] getReport type=\(type) id=\(idStr) maxSize=\(maxSize) -> \(answer.count) bytes")
-            return answer
+    private static func reportType(_ type: IOHIDReportType) -> HIDReportType? {
+        switch type {
+        case kIOHIDReportTypeInput: .input
+        case kIOHIDReportTypeOutput: .output
+        case kIOHIDReportTypeFeature: .feature
+        default: nil
         }
     }
 }

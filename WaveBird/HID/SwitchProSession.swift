@@ -82,16 +82,8 @@ actor SwitchProSession: HIDOutputSession {
     // rumble + subcommands and expects Input Report 0x21 replies. Output
     // Report 0x80 is Nintendo's USB/proprietary command channel used by SDL
     // and similar HIDAPI stacks; it expects Input Report 0x81 replies.
-    // `device` is passed through so we can dispatch the matching reply without
-    // holding a back-reference.
-    //
-    // The reply dispatch fires on a detached Task on purpose: CoreHID's
-    // delegate caller awaits this method, and `dispatchInputReport` re-enters
-    // CoreHID. Awaiting inline produced a reentrancy hang that wedged the
-    // whole HID subsystem when Apple's Switch Pro driver bound the device.
-    //
-    // CoreHID delivers the FULL report including the leading ID byte in `data`
-    // (it also parses the ID into `id` for convenience). So Output Report 0x01
+    // The HID wrapper processes commands off the callback queue and passes
+    // the full report including its leading ID byte. Output Report 0x01
     // payload layout in `data`:
     //   [0]:    0x01 (= report ID, = Nintendo's "packet type" — same byte)
     //   [1]:    packet counter (host increments per command)
@@ -99,39 +91,37 @@ actor SwitchProSession: HIDOutputSession {
     //   [6..9]: rumble R (4 bytes)
     //   [10]:   subcommand ID
     //   [11+]:  subcommand args
-    func handleSetReport(device: HIDVirtualDevice, type: HIDReportType, id: HIDReportID?, data: Data) async {
-        guard type == .output, let id else { return }
+    func handleSetReport(sendInput: VirtualHIDDevice.SendInput, type: HIDReportType, id: HIDReportID?, data: Data) async {
+        if let reply = reply(to: type, id: id, data: data) { sendInput(reply) }
+    }
+
+    func reply(to type: HIDReportType, id: HIDReportID?, data: Data) -> Data? {
+        guard type == .output, let id, data.first == id.rawValue else { return nil }
         let rid = id.rawValue
         let base = data.startIndex
         if rid == 0x80, data.count >= 2 {
             let commandID = data[base + 1]
             log("OUT 0x80 proprietary=0x\(String(format: "%02X", commandID))")
-            // Only SDL-via-hidapi sends 0x80, and SDL only reads 0x30 input
-            // reports. If Apple hasn't transitioned us via subcmd 0x03 yet
-            // (SDL-first attach), do it ourselves so the SDL client isn't
-            // starved of input.
+            // USB hosts such as SDL and Chromium consume full 0x30 reports.
             if inputMode == .simple { inputMode = .full }
-            let reply = buildProprietaryReply(commandID: commandID)
-            Task { try? await device.dispatchInputReport(data: reply, timestamp: .now) }
-            return
+            return buildProprietaryReply(commandID: commandID)
         }
 
         // 0x10 = pure rumble (handled by parseRumble); 0x11/0x12 = NFC/IR output,
         // both declared in the descriptor but require no reply from us.
-        if rid == 0x10 || rid == 0x11 || rid == 0x12 { return }
+        if rid == 0x10 || rid == 0x11 || rid == 0x12 { return nil }
 
         guard rid == 0x01, data.count >= 11 else {
             let hex = data.map { String(format: "%02X", $0) }.joined(separator: " ")
             log("OUT id=0x\(String(format: "%02X", rid)) len=\(data.count) [\(hex)] (ignored)")
-            return
+            return nil
         }
         let counter = data[base + 1]
         let subcmdID = data[base + 10]
         let args = data.subdata(in: (base + 11)..<data.endIndex)
         let argHex = args.map { String(format: "%02X", $0) }.joined(separator: " ")
         log("OUT 0x01 counter=\(counter) subcmd=0x\(String(format: "%02X", subcmdID)) args=[\(argHex)]")
-        let reply = buildSubcommandReply(subcmdID: subcmdID, args: args)
-        Task { try? await device.dispatchInputReport(data: reply, timestamp: .now) }
+        return buildSubcommandReply(subcmdID: subcmdID, args: args)
     }
 
     // Build the live input report. Layout depends on which mode the host has

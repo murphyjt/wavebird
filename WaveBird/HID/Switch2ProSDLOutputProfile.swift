@@ -61,7 +61,7 @@ final class Switch2ProSDLOutput: HIDOutputProfile, HIDOutputSession, Sendable {
     //   bytes 1-5 = HD LRA encoding (EncodeHDRumble — high/low freq + amp packed)
     // Translating that to a BLE vibration command is a follow-up; for now log
     // so we can confirm the path lights up under real input.
-    func handleSetReport(device: HIDVirtualDevice, type: HIDReportType, id: HIDReportID?, data: Data) async {
+    func handleSetReport(sendInput: VirtualHIDDevice.SendInput, type: HIDReportType, id: HIDReportID?, data: Data) async {
         let idStr = id.map { String(format: "0x%02X", $0.rawValue) } ?? "—"
         let hex = data.prefix(16).map { String(format: "%02X", $0) }.joined(separator: " ")
         FileHandle.standardError.write(Data(
