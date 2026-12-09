@@ -229,12 +229,12 @@ actor BLETransport: Transport {
     private func availabilityReason(_ state: CBManagerState) -> String? {
         switch state {
         case .poweredOn: nil
-        case .poweredOff: "Bluetooth is off"
-        case .resetting: "Bluetooth is resetting…"
-        case .unsupported: "Bluetooth is not supported on this Mac"
-        case .unauthorized: "WaveBird doesn't have permission to use Bluetooth"
+        case .poweredOff: String(localized: "Bluetooth is off")
+        case .resetting: String(localized: "Bluetooth is resetting…")
+        case .unsupported: String(localized: "Bluetooth is not supported on this Mac")
+        case .unauthorized: String(localized: "WaveBird doesn't have permission to use Bluetooth")
         case .unknown: nil
-        @unknown default: "Bluetooth is unavailable"
+        @unknown default: String(localized: "Bluetooth is unavailable")
         }
     }
 

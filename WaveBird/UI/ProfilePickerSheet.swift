@@ -35,7 +35,7 @@ struct ProfilePickerSheet: View {
                 ForEach(coordinator.mappingProfiles.builtInProfiles + coordinator.mappingProfiles.customProfiles) { profile in
                     let appearance = ProfileAppearance.resolve(profile)
                     Label {
-                        Text(profile.name)
+                        Text(profile.localizedDisplayName)
                     } icon: {
                         Image(systemName: appearance.symbolName)
                             .foregroundStyle(appearance.color)
@@ -59,7 +59,7 @@ struct ProfilePickerSheet: View {
     }
 
     private var displayName: String {
-        coordinator.listEntries.first { $0.live?.id == deviceID }?.displayName ?? "Controller"
+        coordinator.listEntries.first { $0.live?.id == deviceID }?.displayName ?? String(localized: "Controller")
     }
 
 }

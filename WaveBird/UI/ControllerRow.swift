@@ -71,11 +71,11 @@ struct LiveControllerRow: View {
 
     private func stateLabel(_ s: DeviceConnectionState) -> String {
         switch s {
-        case .discovered: "Discovered"
-        case .connecting: "Connecting…"
-        case .connected, .ready: "Connected"
-        case .disconnected: "Not Connected"
-        case .failed(let msg): "Failed: \(msg)"
+        case .discovered: String(localized: "Discovered")
+        case .connecting: String(localized: "Connecting…")
+        case .connected, .ready: String(localized: "Connected")
+        case .disconnected: String(localized: "Not Connected")
+        case .failed(let msg): String(localized: "Failed: \(msg)")
         }
     }
 }

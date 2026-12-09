@@ -54,8 +54,8 @@ struct ControllerDetailSheet: View {
         // doesn't serve a merged Joy-Con pair.
         let xboxSettings = isPair ? nil : serial.map { coordinator.xboxOutputSettings(forSerial: $0) }
         let displayName = isPair
-            ? "Joy-Con 2 Pair"
-            : (paired?.displayName ?? live?.profile.name ?? "Controller")
+            ? String(localized: "Joy-Con 2 Pair")
+            : (paired?.displayName ?? live?.profile.name ?? String(localized: "Controller"))
         let iconTint: Color = isPair
             ? (coordinator.joyConPairVHIDActive ? .nintendoRed : .secondary)
             : (entry.vhidActive
@@ -154,7 +154,7 @@ struct ControllerDetailSheet: View {
                         ForEach(coordinator.mappingProfiles.builtInProfiles) { profile in
                             let appearance = ProfileAppearance.resolve(profile)
                             Label {
-                                Text(profile.name)
+                                Text(profile.localizedDisplayName)
                             } icon: {
                                 Image(systemName: appearance.symbolName).foregroundStyle(appearance.color)
                             }
@@ -165,7 +165,7 @@ struct ControllerDetailSheet: View {
                             ForEach(coordinator.mappingProfiles.customProfiles) { profile in
                                 let appearance = ProfileAppearance.resolve(profile)
                                 Label {
-                                    Text(profile.name)
+                                    Text(profile.localizedDisplayName)
                                 } icon: {
                                     Image(systemName: appearance.symbolName).foregroundStyle(appearance.color)
                                 }
@@ -240,12 +240,12 @@ struct ControllerDetailSheet: View {
     ) -> some View {
         Form {
             joyConAboutSection(
-                title: "Left Joy-Con",
+                title: String(localized: "Left Joy-Con"),
                 live: leftLive,
                 paired: leftPaired
             )
             joyConAboutSection(
-                title: "Right Joy-Con",
+                title: String(localized: "Right Joy-Con"),
                 live: rightLive,
                 paired: rightPaired
             )
@@ -331,12 +331,12 @@ struct ControllerDetailSheet: View {
 
     private static func stateLabel(_ s: DeviceConnectionState?) -> String {
         switch s {
-        case .discovered: "Discovered"
-        case .connecting: "Connecting…"
-        case .connected: "Connected"
-        case .ready: "Ready"
-        case .disconnected, nil: "Not Connected"
-        case .failed(let msg): "Failed: \(msg)"
+        case .discovered: String(localized: "Discovered")
+        case .connecting: String(localized: "Connecting…")
+        case .connected: String(localized: "Connected")
+        case .ready: String(localized: "Ready")
+        case .disconnected, nil: String(localized: "Not Connected")
+        case .failed(let msg): String(localized: "Failed: \(msg)")
         }
     }
 
@@ -353,7 +353,7 @@ struct ControllerDetailSheet: View {
     // the readout doesn't jump between "1 minute" and "60 seconds" near edges.
     static func formatLastConnected(_ date: Date) -> String {
         let elapsed = max(0, Date().timeIntervalSince(date))
-        if elapsed < 60 { return "Just now" }
+        if elapsed < 60 { return String(localized: "Just now") }
 
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .full

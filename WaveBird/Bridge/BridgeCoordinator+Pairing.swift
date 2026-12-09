@@ -60,7 +60,7 @@ extension BridgeCoordinator {
     func acceptPairing() async {
         guard let prompt = pairingPrompt else { return }
         guard let transport = transport(for: prompt.deviceID.transport) else {
-            pairingPrompt?.status = .failed("transport unavailable")
+            pairingPrompt?.status = .failed(String(localized: "transport unavailable"))
             return
         }
         pairingPrompt?.status = .inProgress

@@ -104,7 +104,7 @@ struct ProfilesView: View {
                 .foregroundStyle(appearance.color)
                 .frame(width: 22)
             VStack(alignment: .leading) {
-                Text(profile.name)
+                Text(profile.localizedDisplayName)
                 Text(count == 1 ? "1 controller" : "\(count) controllers")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -125,7 +125,7 @@ struct ProfilesView: View {
 
     private func addProfile() {
         let new = MappingProfile(id: UUID().uuidString,
-                                 name: "New Profile",
+                                 name: String(localized: "New Profile"),
                                  baseModeID: coordinator.catalog.firstAllowListedID)
         store.upsert(new)
         selectedProfileID = new.id

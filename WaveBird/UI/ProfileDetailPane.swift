@@ -24,7 +24,7 @@ struct ProfileDetailPane: View {
         Form {
             Section {
                 if isReadOnly {
-                    LabeledContent("Name") { Text(draft.name) }
+                    LabeledContent("Name") { Text(draft.localizedDisplayName) }
                 } else {
                     TextField("Name", text: $draft.name)
                         .onSubmit { commit() }
@@ -41,12 +41,12 @@ struct ProfileDetailPane: View {
 
                 if isReadOnly {
                     LabeledContent("Appearance") {
-                        Text(coordinator.catalog.resolved(id: draft.baseModeID).displayName)
+                        Text(NSLocalizedString(coordinator.catalog.resolved(id: draft.baseModeID).displayName, comment: ""))
                     }
                 } else {
                     Picker("Appearance", selection: baseModeBinding) {
                         ForEach(mappableEntries) { entry in
-                            Text(entry.displayName).tag(entry.id)
+                            Text(NSLocalizedString(entry.displayName, comment: "")).tag(entry.id)
                         }
                     }
                 }
@@ -64,9 +64,9 @@ struct ProfileDetailPane: View {
                     controlRow(control)
                 }
 
-                stickRow("Left Stick", systemImage: "l.joystick",
+                stickRow(String(localized: "Left Stick"), systemImage: "l.joystick",
                          transform: $draft.leftStick, isPresented: $showLeftStickOptions)
-                stickRow("Right Stick", systemImage: "r.joystick",
+                stickRow(String(localized: "Right Stick"), systemImage: "r.joystick",
                          transform: $draft.rightStick, isPresented: $showRightStickOptions)
             }
         }
@@ -127,9 +127,9 @@ struct ProfileDetailPane: View {
     @ViewBuilder
     private func controlLabel(_ control: OutputControl) -> some View {
         if let glyph = MappingControlSymbols.symbol(forControlID: control.id) {
-            Label(control.displayName, systemImage: glyph)
+            Label(NSLocalizedString(control.displayName, comment: ""), systemImage: glyph)
         } else {
-            Text(control.displayName)
+            Text(NSLocalizedString(control.displayName, comment: ""))
         }
     }
 
@@ -173,15 +173,15 @@ struct ProfileDetailPane: View {
         let sources = availableSources(for: control)
         return Form {
             Section {
-                optionRow("Default", isOn: isDefaultChoice(control.id)) { setDefault(control.id) }
-                optionRow("Off", isOn: draft.mapping[control.id] == .off) { setOff(control.id) }
+                optionRow(String(localized: "Default"), isOn: isDefaultChoice(control.id)) { setDefault(control.id) }
+                optionRow(String(localized: "Off"), isOn: draft.mapping[control.id] == .off) { setOff(control.id) }
             }
             ForEach(PhysicalButton.Family.allCases) { family in
                 let group = sources.filter { $0.family == family }
                 if !group.isEmpty {
                     Section(family.rawValue) {
                         ForEach(group, id: \.self) { source in
-                            optionRow(source.displayName, isOn: isSelected(source, control.id)) {
+                            optionRow(NSLocalizedString(source.displayName, comment: ""), isOn: isSelected(source, control.id)) {
                                 toggle(source, control.id)
                             }
                         }
@@ -241,12 +241,12 @@ struct ProfileDetailPane: View {
         let glyph = MappingControlSymbols.symbol(forSource: source)
         if nameless {
             if let glyph { return Text(Image(systemName: glyph)) }
-            return Text(source.displayName.replacingOccurrences(of: " Button", with: ""))
+            return Text(NSLocalizedString(source.displayName.replacingOccurrences(of: " Button", with: ""), comment: ""))
         }
         if let glyph {
-            return Text(Image(systemName: glyph)) + Text(verbatim: " ") + Text(source.displayName)
+            return Text(Image(systemName: glyph)) + Text(verbatim: " ") + Text(NSLocalizedString(source.displayName, comment: ""))
         }
-        return Text(source.displayName)
+        return Text(NSLocalizedString(source.displayName, comment: ""))
     }
 
     // Selected sources sorted into the popover's visual order (family groups in

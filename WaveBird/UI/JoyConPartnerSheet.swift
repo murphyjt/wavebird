@@ -13,14 +13,14 @@ struct JoyConPartnerSheet: View {
         case left, right
         var name: String {
             switch self {
-            case .left:  return "Joy-Con 2 (L)"
-            case .right: return "Joy-Con 2 (R)"
+            case .left:  return String(localized: "Joy-Con 2 (L)")
+            case .right: return String(localized: "Joy-Con 2 (R)")
             }
         }
         var missing: String {
             switch self {
-            case .left:  return "Joy-Con 2 (R)"
-            case .right: return "Joy-Con 2 (L)"
+            case .left:  return String(localized: "Joy-Con 2 (R)")
+            case .right: return String(localized: "Joy-Con 2 (L)")
             }
         }
     }

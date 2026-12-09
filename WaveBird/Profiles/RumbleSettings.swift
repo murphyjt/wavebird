@@ -24,7 +24,7 @@ final class RumbleSettings: @unchecked Sendable {
             switch self {
             case .sdl:       return "SDL"
             case .blueRetro: return "BlueRetro"
-            case .custom:    return "Custom"
+            case .custom:    return String(localized: "Custom")
             }
         }
 
