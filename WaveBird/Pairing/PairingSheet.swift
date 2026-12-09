@@ -19,7 +19,7 @@ struct PairingSheet: View {
                     .font(.title)
                     .foregroundStyle(.tint)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(titlePrefix) \(prompt.controllerName)?")
+                    Text(pairingTitle)
                         .font(.headline)
                     Text("SN \(prompt.serial)")
                         .font(.caption)
@@ -81,26 +81,26 @@ struct PairingSheet: View {
 
     private var iconName: String { "link.badge.plus" }
 
-    private var titlePrefix: String {
+    private var pairingTitle: LocalizedStringKey {
         switch prompt.intent {
-        case .pair:   "Pair"
-        case .repair: "Re-pair"
+        case .pair: "Pair \(prompt.controllerName)?"
+        case .repair: "Re-pair \(prompt.controllerName)?"
         }
     }
 
     private var acceptLabel: String {
         switch prompt.intent {
-        case .pair:   "Pair"
-        case .repair: "Re-pair"
+        case .pair:   String(localized: "Pair")
+        case .repair: String(localized: "Re-pair")
         }
     }
 
     private var bodyCopy: String {
         switch prompt.intent {
         case .pair:
-            "Pairing lets WaveBird remember this controller, so you can reconnect by pressing any button instead of holding SYNC."
+            String(localized: "Pairing lets WaveBird remember this controller, so you can reconnect by pressing any button instead of holding SYNC.")
         case .repair:
-            "WaveBird remembers this controller, but the controller no longer recognizes this Mac — probably because it was paired with another device. Re-pair to restore auto-reconnect."
+            String(localized: "WaveBird remembers this controller, but the controller no longer recognizes this Mac — probably because it was paired with another device. Re-pair to restore auto-reconnect.")
         }
     }
 

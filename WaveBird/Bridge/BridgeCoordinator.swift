@@ -327,7 +327,7 @@ final class BridgeCoordinator {
     // own name. Single source of truth so ContentView and the menu bar agree.
     func listDisplayName(for entry: ListEntry) -> String {
         if let pair = joyConPair, pair.leftID == entry.live?.id {
-            return "Joy-Con 2 Pair"
+            return String(localized: "Joy-Con 2 Pair")
         }
         return entry.displayName
     }

@@ -23,7 +23,7 @@ struct LiveControllerRow: View {
     }
 
     private var displayName: String {
-        displayNameOverride ?? paired?.displayName ?? record.profile.name
+        displayNameOverride ?? paired?.localizedDisplayName ?? record.profile.localizedName
     }
 
     var body: some View {
@@ -71,11 +71,11 @@ struct LiveControllerRow: View {
 
     private func stateLabel(_ s: DeviceConnectionState) -> String {
         switch s {
-        case .discovered: "Discovered"
-        case .connecting: "Connecting…"
-        case .connected, .ready: "Connected"
-        case .disconnected: "Not Connected"
-        case .failed(let msg): "Failed: \(msg)"
+        case .discovered: String(localized: "Discovered")
+        case .connecting: String(localized: "Connecting…")
+        case .connected, .ready: String(localized: "Connected")
+        case .disconnected: String(localized: "Not Connected")
+        case .failed(let msg): String(localized: "Failed: \(msg)")
         }
     }
 }
@@ -95,7 +95,7 @@ struct OfflineControllerRow: View {
                     .background(Color.secondary)
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(paired.displayName)
+                    Text(paired.localizedDisplayName)
                         .foregroundStyle(.primary)
                     HStack(spacing: 6) {
                         Text("Not Connected")

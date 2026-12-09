@@ -22,8 +22,8 @@ enum HIDAccessIssue: Equatable {
     // permission WAS granted; the full message hedges, the label should too.
     var menuTitle: String {
         switch self {
-        case .permissionDenied: "Accessibility Permission Needed…"
-        case .vhidCreationFailed: "Virtual Controller Blocked…"
+        case .permissionDenied: String(localized: "Accessibility Permission Needed…")
+        case .vhidCreationFailed: String(localized: "Virtual Controller Blocked…")
         }
     }
 
@@ -33,9 +33,9 @@ enum HIDAccessIssue: Equatable {
         // on a button press; a first-time controller needs SYNC again, and
         // the empty-state copy already teaches that.
         case .permissionDenied:
-            "WaveBird needs the Accessibility permission to create virtual game controllers. Enable WaveBird in System Settings, then reconnect the controller."
+            String(localized: "WaveBird needs the Accessibility permission to create virtual game controllers. Enable WaveBird in System Settings, then reconnect the controller.")
         case .vhidCreationFailed:
-            "Couldn't create the virtual game controller. Check that WaveBird is enabled under Privacy & Security → Accessibility, then reconnect the controller."
+            String(localized: "Couldn't create the virtual game controller. Check that WaveBird is enabled under Privacy & Security → Accessibility, then reconnect the controller.")
         }
     }
 }

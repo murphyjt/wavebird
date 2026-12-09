@@ -60,7 +60,7 @@ struct ListEntry: Identifiable, Sendable {
     let paired: KnownController?
 
     var displayName: String {
-        paired?.displayName ?? live?.profile.name ?? "Unknown controller"
+        paired?.localizedDisplayName ?? live?.profile.localizedName ?? String(localized: "Unknown controller")
     }
 
     var serial: String? {

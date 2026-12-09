@@ -10,11 +10,11 @@ enum TestRumblePattern: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .both:      return "Both"
-        case .left:      return "Left"
-        case .right:     return "Right"
-        case .alternate: return "Alternate"
-        case .ramp:      return "Ramp"
+        case .both:      return String(localized: "Both")
+        case .left:      return String(localized: "Left")
+        case .right:     return String(localized: "Right")
+        case .alternate: return String(localized: "Alternate")
+        case .ramp:      return String(localized: "Ramp")
         }
     }
 }

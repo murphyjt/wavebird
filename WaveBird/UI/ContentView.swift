@@ -268,7 +268,7 @@ struct ContentView: View {
                             onForget: {
                                 forgetConfirmation = ForgetConfirmation(
                                     serial: paired.serial,
-                                    displayName: paired.displayName
+                                    displayName: paired.localizedDisplayName
                                 )
                             }
                         )

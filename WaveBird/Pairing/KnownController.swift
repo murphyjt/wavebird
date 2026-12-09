@@ -12,6 +12,9 @@ struct KnownController: Codable, Sendable, Hashable {
     // Set from ControllerProfile.name when first recorded and never modified after;
     // shown as the "Device Type" row in the offline sheet.
     let displayName: String
+    var localizedDisplayName: String {
+        NSLocalizedString(displayName, comment: "Saved physical controller name")
+    }
     var lastSeenAt: Date
     // CBPeripheral identifier we last saw this controller under on this host.
     // Lets the list dedupe offline ↔ live rows the moment the peripheral is

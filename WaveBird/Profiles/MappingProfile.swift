@@ -78,3 +78,9 @@ extension ResolvedMappingSpec {
                                    rightStick: profile.rightStick)
     }
 }
+
+extension MappingProfile {
+    var localizedDisplayName: String {
+        isBuiltIn ? NSLocalizedString(name, comment: "Built-in controller profile") : name
+    }
+}

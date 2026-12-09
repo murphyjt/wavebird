@@ -142,7 +142,7 @@ extension BridgeCoordinator {
             do {
                 try await t.connect(id)
             } catch {
-                devices[id]?.connectionState = .failed(String(describing: error))
+                devices[id]?.connectionState = .failed(error.localizedDescription)
             }
 
         case .connecting(let id):
@@ -368,7 +368,7 @@ extension BridgeCoordinator {
             guard let state = self.devices[id]?.connectionState,
                   state == .connecting || state == .connected else { return }
             stderrLog("[ble] connect timeout after \(timeout) — forcing disconnect for \(id.raw)")
-            self.devices[id]?.connectionState = .failed("Timed out waiting for controller to become ready")
+            self.devices[id]?.connectionState = .failed(String(localized: "Timed out waiting for controller to become ready"))
             if let t = self.transport(for: kind) {
                 await t.disconnect(id)
             }

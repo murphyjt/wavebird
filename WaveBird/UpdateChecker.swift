@@ -75,13 +75,13 @@ enum UpdateChecker {
         guard status == 200 else {
             // Rate-limit (403) and error bodies lack tag_name/html_url —
             // without this guard they'd read as "up to date" or worse.
-            throw FetchError(errorDescription: "GitHub returned HTTP \(status).")
+            throw FetchError(errorDescription: String(localized: "GitHub returned HTTP \(status)."))
         }
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
 
         guard let tag = json["tag_name"] as? String, !tag.isEmpty,
               let page = (json["html_url"] as? String).flatMap(URL.init(string:)) else {
-            throw FetchError(errorDescription: "Unexpected response from GitHub.")
+            throw FetchError(errorDescription: String(localized: "Unexpected response from GitHub."))
         }
         let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
 
@@ -132,7 +132,7 @@ enum UpdateChecker {
         )
 
         let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-        window.title = "Software Update"
+        window.title = String(localized: "Software Update")
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
         window.center()
@@ -149,15 +149,15 @@ enum UpdateChecker {
 
     private static func presentUpToDate() {
         let alert = NSAlert()
-        alert.messageText = "You're up to date"
-        alert.informativeText = "WaveBird \(currentVersion) is the latest version."
+        alert.messageText = String(localized: "You're up to date")
+        alert.informativeText = String(localized: "WaveBird \(currentVersion) is the latest version.")
         NSApp.activate(ignoringOtherApps: true)  // Menu-bar checks in accessory mode.
         alert.runModal()
     }
 
     private static func presentError(_ error: Error) {
         let alert = NSAlert()
-        alert.messageText = "Couldn't check for updates"
+        alert.messageText = String(localized: "Couldn't check for updates")
         alert.informativeText = error.localizedDescription
         NSApp.activate(ignoringOtherApps: true)
         alert.runModal()

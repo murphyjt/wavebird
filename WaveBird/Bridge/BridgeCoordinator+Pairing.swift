@@ -48,7 +48,7 @@ extension BridgeCoordinator {
         guard let intent else { return }
         pairingPrompt = PairingPrompt(
             deviceID: record.id,
-            controllerName: record.profile.name,
+            controllerName: record.profile.localizedName,
             serial: serial,
             productID: record.advertisement.productID,
             hostAddress: host,
@@ -60,7 +60,7 @@ extension BridgeCoordinator {
     func acceptPairing() async {
         guard let prompt = pairingPrompt else { return }
         guard let transport = transport(for: prompt.deviceID.transport) else {
-            pairingPrompt?.status = .failed("transport unavailable")
+            pairingPrompt?.status = .failed(String(localized: "transport unavailable"))
             return
         }
         pairingPrompt?.status = .inProgress
@@ -74,7 +74,7 @@ extension BridgeCoordinator {
             pairingPrompt = nil
             reconsiderPairingPrompts()
         } catch {
-            pairingPrompt?.status = .failed(String(describing: error))
+            pairingPrompt?.status = .failed(error.localizedDescription)
         }
     }
 

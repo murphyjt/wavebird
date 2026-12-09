@@ -57,12 +57,12 @@ struct RumbleSettingsCard: View {
                     .labelsHidden()
                     .fixedSize()
                 }
-                freqRow("Left Frequency",  value: $settings.leftHiFreq)
-                freqRow("Right Frequency", value: $settings.rightHiFreq)
-                ampRow("Left HF Amplitude",  value: $settings.leftHiAmpScale)
-                ampRow("Left LF Amplitude",  value: $settings.leftLoAmpScale)
-                ampRow("Right HF Amplitude", value: $settings.rightHiAmpScale)
-                ampRow("Right LF Amplitude", value: $settings.rightLoAmpScale)
+                freqRow(String(localized: "Left Frequency"),  value: $settings.leftHiFreq)
+                freqRow(String(localized: "Right Frequency"), value: $settings.rightHiFreq)
+                ampRow(String(localized: "Left HF Amplitude"),  value: $settings.leftHiAmpScale)
+                ampRow(String(localized: "Left LF Amplitude"),  value: $settings.leftLoAmpScale)
+                ampRow(String(localized: "Right HF Amplitude"), value: $settings.rightHiAmpScale)
+                ampRow(String(localized: "Right LF Amplitude"), value: $settings.rightLoAmpScale)
             }
         }
     }
@@ -88,7 +88,7 @@ struct RumbleSettingsCard: View {
     }
 
     private func testButtonLabel(for pattern: TestRumblePattern) -> String {
-        if settings.isGameCube && pattern == .both { return "On" }
+        if settings.isGameCube && pattern == .both { return String(localized: "On") }
         return pattern.label
     }
 
