@@ -9,18 +9,22 @@ struct NS2PairingResult: Sendable {
     let primaryAddress: Data // 6 bytes, natural (MSB-first) order
 }
 
-enum NS2PairingError: Error, CustomStringConvertible {
+enum NS2PairingError: LocalizedError {
     case stepTimedOut(step: String)
     case shortResponse(step: String, got: Int)
     case ltkConfirmationMismatch
     case rngFailure
 
-    var description: String {
+    var errorDescription: String? {
         switch self {
-        case .stepTimedOut(let s):       "pairing step timed out: \(s)"
-        case .shortResponse(let s, let g): "pairing response too short at \(s) (got \(g) bytes)"
-        case .ltkConfirmationMismatch:   "LTK confirmation did not match expected AES output"
-        case .rngFailure:                "SecRandomCopyBytes failed"
+        case .stepTimedOut(let step):
+            String(localized: "Pairing timed out at step \(step).")
+        case .shortResponse(let step, let count):
+            String(localized: "Pairing response at step \(step) was too short (received \(count) bytes).")
+        case .ltkConfirmationMismatch:
+            String(localized: "Could not verify the controller’s pairing key.")
+        case .rngFailure:
+            String(localized: "Could not generate the data needed for pairing.")
         }
     }
 }

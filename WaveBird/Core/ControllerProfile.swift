@@ -38,6 +38,10 @@ protocol ControllerProfile: Sendable {
 }
 
 extension ControllerProfile {
+    var localizedName: String {
+        NSLocalizedString(name, comment: "Physical controller name")
+    }
+
     func encodeRumble(_ cmd: RumbleCommand, sequence: UInt8, settings: RumbleSettings.Snapshot) -> Data? { nil }
 
     var rumbleRefreshInterval: Duration? { nil }

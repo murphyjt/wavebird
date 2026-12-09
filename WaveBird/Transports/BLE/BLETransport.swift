@@ -1,9 +1,18 @@
 @preconcurrency import CoreBluetooth
 import Foundation
 
-enum BLETransportError: Error {
+enum BLETransportError: LocalizedError {
     case wrongTransport
     case unknownDevice
+
+    var errorDescription: String? {
+        switch self {
+        case .wrongTransport:
+            String(localized: "This controller does not use a Bluetooth connection.")
+        case .unknownDevice:
+            String(localized: "Could not find the Bluetooth controller.")
+        }
+    }
 }
 
 actor BLETransport: Transport {

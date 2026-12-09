@@ -321,6 +321,16 @@
         }
       }
     },
+    "Common": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通用"
+          }
+        }
+      }
+    },
     "Connect the Other Joy-Con": {
       "localizations": {
         "zh-Hans": {
@@ -397,6 +407,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用此方案的手柄将切换回对应模拟手柄的默认方案。"
+          }
+        }
+      }
+    },
+    "Could not find the Bluetooth controller.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找不到蓝牙手柄。"
+          }
+        }
+      }
+    },
+    "Could not generate the data needed for pairing.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法生成配对所需的数据。"
+          }
+        }
+      }
+    },
+    "Could not verify the controller’s pairing key.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法验证手柄的配对密钥。"
           }
         }
       }
@@ -1121,6 +1161,16 @@
         }
       }
     },
+    "Nintendo GameCube Controller": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nintendo GameCube 手柄"
+          }
+        }
+      }
+    },
     "No Controller Connected": {
       "localizations": {
         "zh-Hans": {
@@ -1321,6 +1371,26 @@
         }
       }
     },
+    "Pairing response at step %@ was too short (received %lld bytes).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配对步骤 %1$@ 的响应长度不足（收到 %2$lld 字节）。"
+          }
+        }
+      }
+    },
+    "Pairing timed out at step %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配对在步骤 %@ 超时。"
+          }
+        }
+      }
+    },
     "Pairing will overwrite the controller's pairing with a Nintendo Switch 2 console. To use it on the console again, you'll need to re-pair it there (hold SYNC).": {
       "localizations": {
         "zh-Hans": {
@@ -1347,6 +1417,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "按任意手柄按键即可重连。如果搜索不到手柄，请按住 SYNC 键唤醒。"
+          }
+        }
+      }
+    },
+    "Pro Controller": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro 手柄"
           }
         }
       }
@@ -1851,6 +1931,16 @@
         }
       }
     },
+    "This controller does not use a Bluetooth connection.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此手柄未使用蓝牙连接。"
+          }
+        }
+      }
+    },
     "This device will not reconnect automatically. You will have to connect it again if you want to use it later.": {
       "localizations": {
         "zh-Hans": {
@@ -1927,6 +2017,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "GitHub 返回了无法识别的响应。"
+          }
+        }
+      }
+    },
+    "Unknown controller": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未知手柄"
           }
         }
       }

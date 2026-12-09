@@ -23,7 +23,7 @@ struct LiveControllerRow: View {
     }
 
     private var displayName: String {
-        displayNameOverride ?? paired?.displayName ?? record.profile.name
+        displayNameOverride ?? paired?.localizedDisplayName ?? record.profile.localizedName
     }
 
     var body: some View {
@@ -95,7 +95,7 @@ struct OfflineControllerRow: View {
                     .background(Color.secondary)
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(paired.displayName)
+                    Text(paired.localizedDisplayName)
                         .foregroundStyle(.primary)
                     HStack(spacing: 6) {
                         Text("Not Connected")

@@ -55,7 +55,7 @@ struct ControllerDetailSheet: View {
         let xboxSettings = isPair ? nil : serial.map { coordinator.xboxOutputSettings(forSerial: $0) }
         let displayName = isPair
             ? String(localized: "Joy-Con 2 Pair")
-            : (paired?.displayName ?? live?.profile.name ?? String(localized: "Controller"))
+            : (paired?.localizedDisplayName ?? live?.profile.localizedName ?? String(localized: "Controller"))
         let iconTint: Color = isPair
             ? (coordinator.joyConPairVHIDActive ? .nintendoRed : .secondary)
             : (entry.vhidActive
@@ -262,7 +262,7 @@ struct ControllerDetailSheet: View {
 
     @ViewBuilder
     private func joyConAboutSection(title: String, live: DeviceRecord?, paired: KnownController?) -> some View {
-        let name = paired?.displayName ?? live?.profile.name ?? title
+        let name = paired?.localizedDisplayName ?? live?.profile.localizedName ?? title
         let serial = paired?.serial ?? live?.serial
         Section(title) {
             LabeledContent("Device Type") {

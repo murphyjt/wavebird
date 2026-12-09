@@ -142,7 +142,7 @@ extension BridgeCoordinator {
             do {
                 try await t.connect(id)
             } catch {
-                devices[id]?.connectionState = .failed(String(describing: error))
+                devices[id]?.connectionState = .failed(error.localizedDescription)
             }
 
         case .connecting(let id):

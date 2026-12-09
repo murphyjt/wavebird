@@ -179,7 +179,7 @@ struct ProfileDetailPane: View {
             ForEach(PhysicalButton.Family.allCases) { family in
                 let group = sources.filter { $0.family == family }
                 if !group.isEmpty {
-                    Section(family.rawValue) {
+                    Section(NSLocalizedString(family.rawValue, comment: "Physical button group")) {
                         ForEach(group, id: \.self) { source in
                             optionRow(NSLocalizedString(source.displayName, comment: ""), isOn: isSelected(source, control.id)) {
                                 toggle(source, control.id)
