@@ -176,6 +176,18 @@ extension BridgeCoordinator {
     // here, not in makeVirtualHID, so the pair path is covered too).
     func failVirtualHID(for id: DeviceID) async {
         hidAccessIssue = HIDAccessIssue.current()
+#if DEBUG
+        // Opt-in local dev mode for contributors without Apple's restricted
+        // com.apple.developer.hid.virtual.device entitlement: keep the link
+        // alive in .ready so transport init, hotplug, UI, and Test Rumble
+        // can be exercised locally while still surfacing the VHID banner.
+        if ProcessInfo.processInfo.environment["WAVEBIRD_NO_VHID"] == "1" {
+            if rumbleRefreshBoxes[id] == nil {
+                rumbleRefreshBoxes[id] = RumbleRefreshBox()
+            }
+            return
+        }
+#endif
         devices[id]?.connectionState = .failed("Couldn't create virtual HID device")
         let until = ContinuousClock.now.advanced(by: .seconds(60))
         vhidFailureCooldowns[id] = until

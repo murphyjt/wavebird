@@ -63,7 +63,7 @@ struct ControllerDetailSheet: View {
                 : .secondary)
 
         VStack(spacing: 0) {
-            header(displayName: displayName, state: connectionState, tint: iconTint, paired: paired != nil)
+            header(displayName: displayName, state: connectionState, transport: live?.id.transport, tint: iconTint, paired: paired != nil)
 
             Picker("", selection: $selectedTab) {
                 Text("General").tag(Tab.general)
@@ -88,7 +88,7 @@ struct ControllerDetailSheet: View {
                             connectionState: connectionState
                         )
                     } else {
-                        aboutTab(displayName: displayName, serial: serial, paired: paired, connectionState: connectionState)
+                        aboutTab(displayName: displayName, serial: serial, paired: paired, transport: live?.id.transport, connectionState: connectionState)
                     }
                 }
             }
@@ -202,11 +202,20 @@ struct ControllerDetailSheet: View {
     }
 
     @ViewBuilder
-    private func aboutTab(displayName: String, serial: String?, paired: KnownController?, connectionState: DeviceConnectionState?) -> some View {
+    private func aboutTab(displayName: String, serial: String?, paired: KnownController?, transport: TransportKind?, connectionState: DeviceConnectionState?) -> some View {
         Form {
             Section {
                 LabeledContent("Device Type") {
                     Text(displayName)
+                }
+                if let transport, connectionState == .ready || connectionState == .connected {
+                    LabeledContent("Connection") {
+                        Label(
+                            transport == .usb ? "USB (Wired)" : "Bluetooth",
+                            systemImage: transport == .usb ? "cable.connector" : "dot.radiowaves.left.and.right"
+                        )
+                        .foregroundStyle(.secondary)
+                    }
                 }
                 if let serial {
                     LabeledContent("Serial Number") {
@@ -221,7 +230,7 @@ struct ControllerDetailSheet: View {
                 }
             } footer: {
                 if connectionState != .ready {
-                    Text("Press any button on the controller to reconnect. If it's not advertising, hold SYNC to wake it up.")
+                    Text("Connect via USB, or press any button on the controller to reconnect over Bluetooth. If it's not advertising, hold SYNC to wake it up.")
                 }
             }
         }
@@ -283,7 +292,7 @@ struct ControllerDetailSheet: View {
     }
 
     @ViewBuilder
-    private func header(displayName: String, state: DeviceConnectionState?, tint: Color, paired: Bool) -> some View {
+    private func header(displayName: String, state: DeviceConnectionState?, transport: TransportKind?, tint: Color, paired: Bool) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "gamecontroller.fill")
                 .font(.title3)
@@ -298,7 +307,7 @@ struct ControllerDetailSheet: View {
                     Circle()
                         .fill(Self.stateColor(state))
                         .frame(width: 8, height: 8)
-                    Text(Self.stateLabel(state))
+                    Text(Self.stateLabel(state, transport: transport))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -329,12 +338,12 @@ struct ControllerDetailSheet: View {
         )
     }
 
-    private static func stateLabel(_ s: DeviceConnectionState?) -> String {
+    private static func stateLabel(_ s: DeviceConnectionState?, transport: TransportKind? = nil) -> String {
         switch s {
         case .discovered: "Discovered"
         case .connecting: "Connecting…"
-        case .connected: "Connected"
-        case .ready: "Ready"
+        case .connected: transport == .usb ? "Connected · Wired (USB)" : "Connected"
+        case .ready: transport == .usb ? "Ready · Wired (USB)" : "Ready"
         case .disconnected, nil: "Not Connected"
         case .failed(let msg): "Failed: \(msg)"
         }

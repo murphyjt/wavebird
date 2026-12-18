@@ -55,7 +55,9 @@ struct MenuBarContent: View {
                             }
                         }
                     } label: {
-                        Label(coordinator.listDisplayName(for: entry), systemImage: "gamecontroller.fill")
+                        let name = coordinator.listDisplayName(for: entry)
+                        let label = entry.live?.id.transport == .usb ? "\(name) (USB)" : name
+                        Label(label, systemImage: entry.live?.id.transport == .usb ? "cable.connector" : "gamecontroller.fill")
                     }
                 }
             }
