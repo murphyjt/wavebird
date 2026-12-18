@@ -40,7 +40,12 @@ struct LiveControllerRow: View {
                         Text(displayName)
                             .foregroundStyle(.primary)
                     }
-                    HStack(spacing: 6) {
+                    HStack(spacing: 4) {
+                        if record.id.transport == .usb {
+                            Image(systemName: "cable.connector")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
                         Text(stateLabel(record.connectionState))
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -73,7 +78,7 @@ struct LiveControllerRow: View {
         switch s {
         case .discovered: "Discovered"
         case .connecting: "Connecting…"
-        case .connected, .ready: "Connected"
+        case .connected, .ready: record.id.transport == .usb ? "Connected · Wired (USB)" : "Connected"
         case .disconnected: "Not Connected"
         case .failed(let msg): "Failed: \(msg)"
         }

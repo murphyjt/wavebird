@@ -104,12 +104,15 @@ extension BridgeCoordinator {
         persistKnownControllers()
     }
 
-    // Refresh lastSeenAt + peripheralUUID for an existing known controller,
-    // preserving its isPaired flag. Called on every .ready of a recognized serial.
+    // Refresh lastSeenAt (and peripheralUUID for BLE) on an existing known
+    // controller, preserving its isPaired flag and BLE peripheralUUID when the
+    // same controller connects over USB.
     func refreshKnownController(for record: DeviceRecord) {
         guard let serial = record.serial, var entry = knownControllers[serial] else { return }
         entry.lastSeenAt = Date()
-        entry.peripheralUUID = record.id.raw
+        if record.id.transport == .ble {
+            entry.peripheralUUID = record.id.raw
+        }
         knownControllers[serial] = entry
         persistKnownControllers()
     }
@@ -173,6 +176,18 @@ extension BridgeCoordinator {
     // here, not in makeVirtualHID, so the pair path is covered too).
     func failVirtualHID(for id: DeviceID) async {
         hidAccessIssue = HIDAccessIssue.current()
+#if DEBUG
+        // Opt-in local dev mode for contributors without Apple's restricted
+        // com.apple.developer.hid.virtual.device entitlement: keep the link
+        // alive in .ready so transport init, hotplug, UI, and Test Rumble
+        // can be exercised locally while still surfacing the VHID banner.
+        if ProcessInfo.processInfo.environment["WAVEBIRD_NO_VHID"] == "1" {
+            if rumbleRefreshBoxes[id] == nil {
+                rumbleRefreshBoxes[id] = RumbleRefreshBox()
+            }
+            return
+        }
+#endif
         devices[id]?.connectionState = .failed("Couldn't create virtual HID device")
         let until = ContinuousClock.now.advanced(by: .seconds(60))
         vhidFailureCooldowns[id] = until

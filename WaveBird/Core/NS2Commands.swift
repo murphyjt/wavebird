@@ -100,6 +100,114 @@ enum NS2Commands {
     }
 }
 
+// NS2 USB bulk command frames sent over Interface 1 (bulk OUT 0x02 / IN 0x82).
+// Same protocol family as NS2Commands with byte 2 = 0x00 (USB) instead of 0x01
+// (BLE); flash reads use subcmd 0x01 instead of BLE's 0x04.
+//
+// References:
+// - libsdl-org/SDL (src/joystick/hidapi/SDL_hidapi_switch2.c, zlib)
+// - Verified on Switch 2 Pro Controller (057E:2069, fw 1.1.5) over USB on macOS 26.6.2 (2026-12-18).
+enum NS2USBCommands {
+    // Cmd 0x07/0x01 — opaque handshake (mirrored from SDL_hidapi_switch2.c).
+    static let handshake = Data([
+        0x07, 0x91, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00,
+    ])
+
+    // Cmd 0x02/0x01 — read 0x40 bytes from SPI flash over USB bulk.
+    // Response is 0x50 bytes: 16-byte header + 0x40-byte flash block (same
+    // payload offset as BLE's 0x02/0x04, so NS2Responses.parseStandard works
+    // unchanged). Source: SDL_hidapi_switch2.c::ReadFlashBlock.
+    static func flashRead(address: UInt32) -> Data {
+        Data([
+            0x02, 0x91, 0x00, 0x01, 0x00, 0x08, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00,
+            UInt8(truncatingIfNeeded: address),
+            UInt8(truncatingIfNeeded: address >> 8),
+            UInt8(truncatingIfNeeded: address >> 16),
+            UInt8(truncatingIfNeeded: address >> 24),
+        ])
+    }
+
+    static let factoryDataRead = flashRead(address: 0x13000)
+    static let leftStickCalibrationRead = flashRead(address: 0x13080)
+    static let rightStickCalibrationRead = flashRead(address: 0x130C0)
+
+    // Cmd 0x10/0x01 — get firmware version info.
+    static let firmwareInfo = Data([
+        0x10, 0x91, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00,
+    ])
+
+    // Cmd 0x0C/0x02 — declare allowed feature flags.
+    static func setFeatureMask(_ features: NS2Feature) -> Data {
+        Data([
+            0x0C, 0x91, 0x00, 0x02, 0x00, 0x04, 0x00, 0x00,
+            features.rawValue, 0x00, 0x00, 0x00,
+        ])
+    }
+
+    // Cmd 0x11/0x01 — purpose unverified; mirrored from SDL_hidapi_switch2.c
+    // init_sequence. Required alongside 0x01/0x0C and 0x01/0x01 for
+    // setInputReportFormat05 to switch USB HID output to Report 0x05
+    // (verified on hardware 2026-12-18).
+    static let initStep11 = Data([
+        0x11, 0x91, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00,
+    ])
+
+    // Cmd 0x0A/0x08 — purpose unverified; mirrored from SDL_hidapi_switch2.c
+    // ("Set rumble data?").
+    static let sendVibrationData = Data([
+        0x0A, 0x91, 0x00, 0x08, 0x00, 0x14, 0x00, 0x00,
+        0x01, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0xFF, 0x35, 0x00, 0x46, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00,
+    ])
+
+    // Cmd 0x0C/0x04 — enable features in the mask above.
+    static func enableFeatures(_ features: NS2Feature) -> Data {
+        Data([
+            0x0C, 0x91, 0x00, 0x04, 0x00, 0x04, 0x00, 0x00,
+            features.rawValue, 0x00, 0x00, 0x00,
+        ])
+    }
+
+    // Cmd 0x01/0x0C — purpose unverified; mirrored from SDL_hidapi_switch2.c.
+    static let initStep010C = Data([
+        0x01, 0x91, 0x00, 0x0C, 0x00, 0x00, 0x00, 0x00,
+    ])
+
+    // Cmd 0x01/0x01 — enable USB rumble (SDL_hidapi_switch2.c).
+    static let enableRumble = Data([
+        0x01, 0x91, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00,
+    ])
+
+    // Cmd 0x08/0x02 — enable grip buttons (SDL_hidapi_switch2.c).
+    static let enableGripButtons = Data([
+        0x08, 0x91, 0x00, 0x02, 0x00, 0x04, 0x00, 0x00,
+        0x01, 0x00, 0x00, 0x00,
+    ])
+
+    // Cmd 0x09/0x07 — set LED bitmask to Player 1.
+    static let player1LED = Data([
+        0x09, 0x91, 0x00, 0x07, 0x00, 0x08, 0x00, 0x00,
+        0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    ])
+
+    // Cmd 0x03/0x0A — select Unified Report 0x05 on Interface 0 so USB input
+    // shares the exact 63-byte NS2Report0x05 layout (buttons, sticks, raw 16-bit
+    // IMU) as BLE. Source: SDL_hidapi_switch2.c.
+    static let setInputReportFormat05 = Data([
+        0x03, 0x91, 0x00, 0x0A, 0x00, 0x04, 0x00, 0x00,
+        0x05, 0x00, 0x00, 0x00,
+    ])
+
+    // Cmd 0x03/0x0D — start USB HID input report stream (~250 Hz).
+    // Source: SDL_hidapi_switch2.c.
+    static let startOutput = Data([
+        0x03, 0x91, 0x00, 0x0D, 0x00, 0x08, 0x00, 0x00,
+        0x01, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    ])
+}
+
 // Feature flags accepted by cmd 0x0C subcommands 0x02 (set mask) / 0x04 (enable) /
 // 0x05 (disable). Bits per ndeadly's commands.md "Feature Flags" table.
 struct NS2Feature: OptionSet, Sendable {

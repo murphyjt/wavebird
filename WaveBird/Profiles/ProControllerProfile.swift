@@ -42,7 +42,34 @@ struct ProControllerProfile: ControllerProfile {
         )
     }
 
-    var usbMatcher: USBMatcher? { nil }
+    // USB features mirror SDL_hidapi_switch2.c (0x27: buttons, analog, imu, rumble).
+    private static let usbFeatures: NS2Feature = [.buttons, .analog, .imu, .rumble]
+
+    var usbMatcher: USBMatcher? {
+        USBMatcher(
+            vendorID: hidVendorID,
+            productID: hidProductID,
+            commandInterfaceNumber: 1,
+            initCommands: [
+                NS2USBCommands.handshake,
+                NS2USBCommands.factoryDataRead,
+                NS2USBCommands.leftStickCalibrationRead,
+                NS2USBCommands.rightStickCalibrationRead,
+                NS2USBCommands.firmwareInfo,
+                NS2USBCommands.setFeatureMask(Self.usbFeatures),
+                NS2USBCommands.initStep11,
+                NS2USBCommands.sendVibrationData,
+                NS2USBCommands.enableFeatures(Self.usbFeatures),
+                NS2USBCommands.initStep010C,
+                NS2USBCommands.enableRumble,
+                NS2USBCommands.enableGripButtons,
+                NS2USBCommands.player1LED,
+                NS2USBCommands.setInputReportFormat05,
+                NS2USBCommands.startOutput,
+            ],
+            rumbleReportID: 0x02
+        )
+    }
 
     let hidVendorID: UInt16 = 0x057E
     let hidProductID: UInt16 = 0x2069

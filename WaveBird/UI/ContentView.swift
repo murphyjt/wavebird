@@ -225,7 +225,7 @@ struct ContentView: View {
         ContentUnavailableView {
             Label("No Controller Connected", systemImage: "gamecontroller")
         } description: {
-            Text("Hold the SYNC Button on the Nintendo Switch 2 Controller that you'd like to pair.")
+            Text("Connect a Nintendo Switch 2 Controller via USB, or hold the SYNC Button to pair over Bluetooth.")
         }
     }
 

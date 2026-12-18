@@ -5,7 +5,7 @@ import IOKit.hid
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let coordinator = BridgeCoordinator(
         profiles: [GameCubeProfile(), ProControllerProfile(), JoyConProfile(side: .left), JoyConProfile(side: .right)],
-        transports: [BLETransport()]
+        transports: [BLETransport(), USBTransport()]
     )
     let launch = LaunchAtLoginService()
 
