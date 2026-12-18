@@ -104,12 +104,15 @@ extension BridgeCoordinator {
         persistKnownControllers()
     }
 
-    // Refresh lastSeenAt + peripheralUUID for an existing known controller,
-    // preserving its isPaired flag. Called on every .ready of a recognized serial.
+    // Refresh lastSeenAt (and peripheralUUID for BLE) on an existing known
+    // controller, preserving its isPaired flag and BLE peripheralUUID when the
+    // same controller connects over USB.
     func refreshKnownController(for record: DeviceRecord) {
         guard let serial = record.serial, var entry = knownControllers[serial] else { return }
         entry.lastSeenAt = Date()
-        entry.peripheralUUID = record.id.raw
+        if record.id.transport == .ble {
+            entry.peripheralUUID = record.id.raw
+        }
         knownControllers[serial] = entry
         persistKnownControllers()
     }

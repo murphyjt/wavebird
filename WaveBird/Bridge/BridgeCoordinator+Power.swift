@@ -32,7 +32,9 @@ extension BridgeCoordinator {
             guard minutes > 0 else { continue }            // 0 == Off
             let deadline = Duration.seconds(minutes * 60)
             let now = ContinuousClock.now
-            for (id, rec) in devices where rec.connectionState == .ready {
+            // Only idle-disconnect battery-powered BLE controllers; USB
+            // controllers are bus-powered and wouldn't reconnect on a button press.
+            for (id, rec) in devices where rec.connectionState == .ready && id.transport == .ble {
                 guard let last = activityTracker.lastActivity(for: id) else { continue }
                 if now - last >= deadline { await disconnectController(id) }
             }

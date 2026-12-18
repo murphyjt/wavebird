@@ -172,12 +172,14 @@ struct InputChannel: Sendable {
 struct USBMatcher: Sendable {
     let vendorID: UInt16
     let productID: UInt16
-    let initWrites: [USBInitStep]
-}
-
-struct USBInitStep: Sendable {
-    let reportID: UInt8
-    let payload: Data
+    /// Vendor bulk command interface number (Interface 1 on NS2 controllers).
+    let commandInterfaceNumber: UInt8
+    /// Bulk commands sent sequentially during connect → ready, mirroring
+    /// BLEMatcher.initCommands (transport byte 0x00 instead of 0x01).
+    let initCommands: [Data]
+    /// HID Output Report ID on Interface 0 for streaming rumble (Pro = 0x02,
+    /// GameCube = 0x03, Joy-Con = 0x01). nil = no USB rumble.
+    let rumbleReportID: UInt8?
 }
 
 enum TransportMatcher: Sendable {

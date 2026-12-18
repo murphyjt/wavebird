@@ -73,7 +73,7 @@ struct LiveControllerRow: View {
         switch s {
         case .discovered: "Discovered"
         case .connecting: "Connecting…"
-        case .connected, .ready: "Connected"
+        case .connected, .ready: record.id.transport == .usb ? "Connected · USB" : "Connected"
         case .disconnected: "Not Connected"
         case .failed(let msg): "Failed: \(msg)"
         }

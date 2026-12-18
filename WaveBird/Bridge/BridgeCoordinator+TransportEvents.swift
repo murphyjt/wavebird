@@ -155,6 +155,19 @@ extension BridgeCoordinator {
         case .ready(let id):
             devices[id]?.connectionState = .ready
             cancelConnectingTimeout(id)
+            // If this controller was previously seen under a different DeviceID
+            // (e.g. switched between BLE and USB, or moved to another USB port),
+            // drop the stale disconnected record so listEntries shows one row.
+            if let serial = devices[id]?.serial {
+                let staleIDs = devices.compactMap { otherID, rec -> DeviceID? in
+                    guard otherID != id, rec.serial == serial else { return nil }
+                    switch rec.connectionState {
+                    case .disconnected, .failed: return otherID
+                    default: return nil
+                    }
+                }
+                for staleID in staleIDs { devices.removeValue(forKey: staleID) }
+            }
             // Seed activity so the idle sweep doesn't drop a freshly-connected
             // controller before it sends any input.
             activityTracker.seed(id)
@@ -209,29 +222,31 @@ extension BridgeCoordinator {
                 // maybePromptForPairing deferred to activateWithProfile.
             }
         case .commandResponse(let id, let request, let response):
-            FileHandle.standardError.write(Data("[ble] cmd:           \(hex(request))\n".utf8))
+            let tag = kind == .usb ? "usb" : "ble"
+            FileHandle.standardError.write(Data("[\(tag)] cmd:           \(hex(request))\n".utf8))
             if let response {
                 let label = response.sourceHandle.map { String(format: "resp 0x%04X", $0) } ?? "resp       "
-                FileHandle.standardError.write(Data("[ble] \(label): \(hex(response.data))\n".utf8))
+                FileHandle.standardError.write(Data("[\(tag)] \(label): \(hex(response.data))\n".utf8))
                 // Flash-read responses (cmd 0x02) get a per-address hexdump so
                 // unknown flash regions stay readable when adding Pro/JoyCon support.
                 if request.first == 0x02, let address = NS2Responses.flashReadAddress(of: request) {
-                    FileHandle.standardError.write(Data("[ble] flash data:\n".utf8))
+                    FileHandle.standardError.write(Data("[\(tag)] flash data:\n".utf8))
                     for line in hexdumpLines(response.data.dropFirst(16), baseOffset: address) {
-                        FileHandle.standardError.write(Data("[ble]   \(line)\n".utf8))
+                        FileHandle.standardError.write(Data("[\(tag)]   \(line)\n".utf8))
                     }
                 }
                 if let profile = devices[id]?.profile,
                    let meta = profile.handleCommandResponse(request: request, response: response.data) {
-                    mergeMetadata(meta, into: id)
+                    mergeMetadata(meta, into: id, tag: tag)
                 }
             } else {
-                FileHandle.standardError.write(Data("[ble] resp:          (none)\n".utf8))
+                FileHandle.standardError.write(Data("[\(tag)] resp:          (none)\n".utf8))
             }
 
         case .unmatchedResponse(_, let data, let sourceHandle):
+            let tag = kind == .usb ? "usb" : "ble"
             let label = sourceHandle.map { String(format: "0x%04X", $0) } ?? "?"
-            FileHandle.standardError.write(Data("[ble] orphan \(label): \(hex(data))\n".utf8))
+            FileHandle.standardError.write(Data("[\(tag)] orphan \(label): \(hex(data))\n".utf8))
 
         case .disconnected(let id, _):
             cancelConnectingTimeout(id)
@@ -306,31 +321,31 @@ extension BridgeCoordinator {
         }
     }
 
-    func mergeMetadata(_ meta: ControllerMetadata, into id: DeviceID) {
+    func mergeMetadata(_ meta: ControllerMetadata, into id: DeviceID, tag: String = "ble") {
         if let serial = meta.serial {
             devices[id]?.serial = serial
-            FileHandle.standardError.write(Data("[ble] serial:        \(serial)\n".utf8))
+            FileHandle.standardError.write(Data("[\(tag)] serial:        \(serial)\n".utf8))
         }
         if let firmware = meta.firmware {
             devices[id]?.firmware = firmware
-            FileHandle.standardError.write(Data("[ble] firmware:      \(firmware)\n".utf8))
+            FileHandle.standardError.write(Data("[\(tag)] firmware:      \(firmware)\n".utf8))
         }
         if let zeros = meta.triggerZeros {
             devices[id]?.calibration.triggerZeros = zeros
-            FileHandle.standardError.write(Data("[ble] trigger zeros: L=\(zeros.left) R=\(zeros.right)\n".utf8))
+            FileHandle.standardError.write(Data("[\(tag)] trigger zeros: L=\(zeros.left) R=\(zeros.right)\n".utf8))
         }
         if let cal = meta.leftCalibration {
             devices[id]?.calibration.left = cal
-            FileHandle.standardError.write(Data("[ble] L stick cal: n=(\(cal.neutralX),\(cal.neutralY)) max=(\(cal.maxX),\(cal.maxY)) min=(\(cal.minX),\(cal.minY))\n".utf8))
+            FileHandle.standardError.write(Data("[\(tag)] L stick cal: n=(\(cal.neutralX),\(cal.neutralY)) max=(\(cal.maxX),\(cal.maxY)) min=(\(cal.minX),\(cal.minY))\n".utf8))
         }
         if let cal = meta.rightCalibration {
             devices[id]?.calibration.right = cal
-            FileHandle.standardError.write(Data("[ble] R stick cal: n=(\(cal.neutralX),\(cal.neutralY)) max=(\(cal.maxX),\(cal.maxY)) min=(\(cal.minX),\(cal.minY))\n".utf8))
+            FileHandle.standardError.write(Data("[\(tag)] R stick cal: n=(\(cal.neutralX),\(cal.neutralY)) max=(\(cal.maxX),\(cal.maxY)) min=(\(cal.minX),\(cal.minY))\n".utf8))
         }
         if let addrs = meta.onDeviceHostAddresses {
             devices[id]?.onDeviceHostAddresses = addrs
             let formatted = addrs.map { $0.map { String(format: "%02X", $0) }.joined(separator: ":") }.joined(separator: ", ")
-            FileHandle.standardError.write(Data("[ble] paired hosts: [\(formatted)]\n".utf8))
+            FileHandle.standardError.write(Data("[\(tag)] paired hosts: [\(formatted)]\n".utf8))
         }
     }
 
@@ -367,7 +382,8 @@ extension BridgeCoordinator {
             guard !Task.isCancelled, let self else { return }
             guard let state = self.devices[id]?.connectionState,
                   state == .connecting || state == .connected else { return }
-            stderrLog("[ble] connect timeout after \(timeout) — forcing disconnect for \(id.raw)")
+            let tag = kind == .usb ? "usb" : "ble"
+            stderrLog("[\(tag)] connect timeout after \(timeout) — forcing disconnect for \(id.raw)")
             self.devices[id]?.connectionState = .failed("Timed out waiting for controller to become ready")
             if let t = self.transport(for: kind) {
                 await t.disconnect(id)
